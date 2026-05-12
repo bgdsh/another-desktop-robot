@@ -203,6 +203,38 @@ export async function createMiniMaxSpeech(text: string) {
   return audio;
 }
 
+export async function createMiniMaxVisionAnalysis({
+  imageBase64,
+  prompt = '请简洁描述这张照片，并指出用户可能需要我注意的关键信息。',
+}: {
+  imageBase64: string;
+  prompt?: string;
+}) {
+  const response = await fetch(`${getApiBaseUrl()}/v1/coding_plan/vlm`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${getMiniMaxApiKey()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      prompt,
+      image_url: `data:image/jpeg;base64,${imageBase64}`,
+    }),
+  });
+
+  const payload = await readJsonResponse(response, 'MiniMax VLM request failed');
+  const statusCode = payload.base_resp?.status_code;
+  if (statusCode !== 0) {
+    throw new Error(payload.base_resp?.status_msg || `MiniMax VLM failed with status ${statusCode}`);
+  }
+
+  if (typeof payload.content !== 'string' || !payload.content.trim()) {
+    throw new Error('MiniMax VLM response did not include content.');
+  }
+
+  return payload.content.trim();
+}
+
 async function createMessage({
   model,
   messages,

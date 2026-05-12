@@ -2,9 +2,15 @@ import { Audio } from 'expo-av';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { VisionCamera } from './VisionCamera';
 import { createRecording, playAudioUri, stopRecording } from '../services/audio';
 import { transcribeAudioUri } from '../services/asr';
-import { createMiniMaxAgentReply, createMiniMaxSpeech, MiniMaxMessage } from '../services/minimax';
+import {
+  createMiniMaxAgentReply,
+  createMiniMaxSpeech,
+  createMiniMaxVisionAnalysis,
+  MiniMaxMessage,
+} from '../services/minimax';
 
 type MiniMaxPanelProps = {
   onThinkingChange: (thinking: boolean) => void;
@@ -27,6 +33,7 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [toolsSummary, setToolsSummary] = useState('');
 
   async function sendPrompt(content = prompt) {
@@ -52,11 +59,7 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
       setPrompt('');
       setToolsSummary(result.toolEvents.map(event => `${event.name}: ${String(event.input.query || '')}`).join('\n'));
 
-      if (ttsEnabled) {
-        setStatus('Speaking');
-        const audioUri = await createMiniMaxSpeech(answer);
-        await playAudioUri(audioUri);
-      }
+      await speakIfEnabled(answer);
 
       setStatus('Ready');
     } catch (err) {
@@ -66,6 +69,41 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
       setLoading(false);
       onThinkingChange(false);
     }
+  }
+
+  async function analyzePhoto(imageBase64: string) {
+    if (loading) return;
+
+    setLoading(true);
+    setError('');
+    setReply('');
+    setToolsSummary('');
+    setStatus('Seeing');
+    onThinkingChange(true);
+
+    try {
+      const answer = await createMiniMaxVisionAnalysis({
+        imageBase64,
+        prompt: prompt.trim() || '请简洁描述这张照片，并指出用户可能需要我注意的关键信息。',
+      });
+      setReply(answer);
+      setMessages(current => [...current, { role: 'assistant', content: answer }]);
+      await speakIfEnabled(answer);
+      setStatus('Ready');
+    } catch (err) {
+      setStatus('Error');
+      setError(err instanceof Error ? err.message : 'Vision request failed.');
+    } finally {
+      setLoading(false);
+      onThinkingChange(false);
+    }
+  }
+
+  async function speakIfEnabled(text: string) {
+    if (!ttsEnabled) return;
+    setStatus('Speaking');
+    const audioUri = await createMiniMaxSpeech(text);
+    await playAudioUri(audioUri);
   }
 
   async function toggleRecording() {
@@ -163,7 +201,22 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
         >
           <Text style={styles.voiceText}>{recording ? '停止' : '语音'}</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="打开相机"
+          onPress={() => setCameraOpen(value => !value)}
+          disabled={loading || Boolean(recording)}
+          style={({ pressed }) => [
+            styles.cameraButton,
+            cameraOpen && styles.cameraButtonActive,
+            (pressed || loading || Boolean(recording)) && styles.pressed,
+          ]}
+        >
+          <Text style={styles.voiceText}>相机</Text>
+        </Pressable>
       </View>
+
+      {cameraOpen ? <VisionCamera disabled={loading || Boolean(recording)} onCapture={analyzePhoto} /> : null}
 
       <Pressable
         accessibilityRole="switch"
@@ -279,7 +332,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   voiceButton: {
-    width: 68,
+    width: 58,
     height: 42,
     borderRadius: 8,
     alignItems: 'center',
@@ -288,6 +341,17 @@ const styles = StyleSheet.create({
   },
   recordingButton: {
     backgroundColor: 'rgba(255, 107, 107, 0.88)',
+  },
+  cameraButton: {
+    width: 58,
+    height: 42,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 214, 102, 0.28)',
+  },
+  cameraButtonActive: {
+    backgroundColor: 'rgba(255, 214, 102, 0.88)',
   },
   voiceText: {
     color: '#eef4ff',

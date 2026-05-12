@@ -10,12 +10,14 @@
     },
     "android": {
       "permissions": [
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "CAMERA"
       ]
     },
     "ios": {
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Robot Face uses the microphone for voice input."
+        "NSMicrophoneUsageDescription": "Robot Face uses the microphone for voice input.",
+        "NSCameraUsageDescription": "Robot Face uses the camera to let MiniMax understand photos."
       }
     }
   }
