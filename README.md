@@ -29,3 +29,4 @@ The MiniMax panel opens from the `AI` button in the lower-left corner. Configure
 MiniMax region hosts must match the key: global keys use `api.minimax.io`, mainland keys use `api.minimaxi.com`. TTS uses MiniMax `/v1/t2a_v2`; ASR is configured separately through an OpenAI-compatible transcription endpoint.
 
 The AI panel also includes voice and camera controls. Audio recording/playback uses `expo-audio`; tap `相机`, grant permission, then `拍照理解` to send the photo to MiniMax VLM for visual understanding.
+# another-desktop-robot
