@@ -1,52 +1,103 @@
+import { Audio } from 'expo-av';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { createMiniMaxReply, MiniMaxMessage } from '../services/minimax';
+import { createRecording, playAudioUri, stopRecording } from '../services/audio';
+import { transcribeAudioUri } from '../services/asr';
+import { createMiniMaxAgentReply, createMiniMaxSpeech, MiniMaxMessage } from '../services/minimax';
 
 type MiniMaxPanelProps = {
   onThinkingChange: (thinking: boolean) => void;
 };
 
 const SYSTEM_PROMPT = [
-  'You are the voice of a small expressive robot face.',
-  'Reply in short, warm Chinese sentences.',
-  'Keep responses concise enough to display on a phone screen.',
+  'You are the voice and agent brain of a small expressive robot face.',
+  'Reply in short, warm Chinese sentences unless the user asks otherwise.',
+  'Use web_search when the question may need current information.',
+  'Do not mention internal tools unless the user asks.',
 ].join(' ');
 
 export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
   const [expanded, setExpanded] = useState(false);
-  const [apiKey, setApiKey] = useState('');
-  const [prompt, setPrompt] = useState('你好，介绍一下你自己');
+  const [prompt, setPrompt] = useState('今天有什么新鲜事？');
   const [messages, setMessages] = useState<MiniMaxMessage[]>([]);
   const [reply, setReply] = useState('');
+  const [status, setStatus] = useState('Ready');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [toolsSummary, setToolsSummary] = useState('');
 
-  async function sendPrompt() {
-    const content = prompt.trim();
-    if (!content || loading) return;
+  async function sendPrompt(content = prompt) {
+    const trimmed = content.trim();
+    if (!trimmed || loading) return;
 
-    const nextMessages: MiniMaxMessage[] = [...messages, { role: 'user', content }];
+    const nextMessages: MiniMaxMessage[] = [...messages, { role: 'user', content: trimmed }];
     setLoading(true);
     setError('');
     setReply('');
+    setToolsSummary('');
+    setStatus('Thinking');
     onThinkingChange(true);
 
     try {
-      const text = await createMiniMaxReply({
-        apiKey,
+      const result = await createMiniMaxAgentReply({
         messages: nextMessages,
         system: SYSTEM_PROMPT,
       });
-      const answer = text || '我暂时没有想到合适的回答。';
-      setMessages([...nextMessages, { role: 'assistant', content: answer }]);
+      const answer = result.text || '我暂时没有想到合适的回答。';
+      setMessages(result.messages);
       setReply(answer);
       setPrompt('');
+      setToolsSummary(result.toolEvents.map(event => `${event.name}: ${String(event.input.query || '')}`).join('\n'));
+
+      if (ttsEnabled) {
+        setStatus('Speaking');
+        const audioUri = await createMiniMaxSpeech(answer);
+        await playAudioUri(audioUri);
+      }
+
+      setStatus('Ready');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'MiniMax request failed.');
+      setStatus('Error');
+      setError(err instanceof Error ? err.message : 'Agent request failed.');
     } finally {
       setLoading(false);
       onThinkingChange(false);
+    }
+  }
+
+  async function toggleRecording() {
+    if (loading) return;
+
+    if (!recording) {
+      setError('');
+      setStatus('Listening');
+      const nextRecording = await createRecording();
+      setRecording(nextRecording);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setStatus('Transcribing');
+
+    try {
+      const uri = await stopRecording(recording);
+      setRecording(null);
+      if (!uri) throw new Error('Recording did not produce an audio file.');
+
+      const transcript = await transcribeAudioUri(uri);
+      if (!transcript) throw new Error('ASR returned an empty transcript.');
+      setPrompt(transcript);
+      await sendPrompt(transcript);
+    } catch (err) {
+      setStatus('Error');
+      setError(err instanceof Error ? err.message : 'Voice input failed.');
+    } finally {
+      setRecording(null);
+      setLoading(false);
     }
   }
 
@@ -66,7 +117,10 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
   return (
     <View style={styles.panel}>
       <View style={styles.header}>
-        <Text style={styles.title}>MiniMax</Text>
+        <View>
+          <Text style={styles.title}>MiniMax Agent</Text>
+          <Text style={styles.status}>{status}</Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="收起 MiniMax"
@@ -78,37 +132,54 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
       </View>
 
       <TextInput
-        value={apiKey}
-        onChangeText={setApiKey}
-        placeholder="MiniMax API key"
-        placeholderTextColor="rgba(235,244,255,0.46)"
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.input}
-      />
-
-      <TextInput
         value={prompt}
         onChangeText={setPrompt}
-        placeholder="和机器人说点什么"
+        placeholder="输入问题，agent 会按需联网搜索"
         placeholderTextColor="rgba(235,244,255,0.46)"
         multiline
         style={[styles.input, styles.promptInput]}
       />
 
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="发送给 MiniMax"
+          onPress={() => sendPrompt()}
+          disabled={loading || Boolean(recording)}
+          style={({ pressed }) => [styles.sendButton, (pressed || loading) && styles.pressed]}
+        >
+          {loading && !recording ? <ActivityIndicator color="#08121f" /> : <Text style={styles.sendText}>发送</Text>}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={recording ? '停止录音' : '开始录音'}
+          onPress={toggleRecording}
+          disabled={loading && !recording}
+          style={({ pressed }) => [
+            styles.voiceButton,
+            recording && styles.recordingButton,
+            (pressed || (loading && !recording)) && styles.pressed,
+          ]}
+        >
+          <Text style={styles.voiceText}>{recording ? '停止' : '语音'}</Text>
+        </Pressable>
+      </View>
+
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="发送给 MiniMax"
-        onPress={sendPrompt}
-        disabled={loading}
-        style={({ pressed }) => [styles.sendButton, (pressed || loading) && styles.pressed]}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: ttsEnabled }}
+        onPress={() => setTtsEnabled(value => !value)}
+        style={styles.toggleRow}
       >
-        {loading ? <ActivityIndicator color="#08121f" /> : <Text style={styles.sendText}>发送</Text>}
+        <View style={[styles.toggleDot, ttsEnabled && styles.toggleDotOn]} />
+        <Text style={styles.toggleText}>TTS 自动播放</Text>
       </Pressable>
 
-      {reply ? <Text style={styles.reply}>{reply}</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ScrollView style={styles.output} contentContainerStyle={styles.outputContent}>
+        {toolsSummary ? <Text style={styles.toolText}>{toolsSummary}</Text> : null}
+        {reply ? <Text style={styles.reply}>{reply}</Text> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+      </ScrollView>
     </View>
   );
 }
@@ -137,16 +208,16 @@ const styles = StyleSheet.create({
     left: 16,
     top: 18,
     bottom: 18,
-    width: 292,
+    width: 316,
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: 'rgba(120, 195, 255, 0.25)',
-    backgroundColor: 'rgba(8, 12, 20, 0.78)',
+    backgroundColor: 'rgba(8, 12, 20, 0.82)',
     gap: 10,
   },
   header: {
-    height: 34,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -155,6 +226,12 @@ const styles = StyleSheet.create({
     color: '#eef4ff',
     fontSize: 16,
     fontWeight: '800',
+  },
+  status: {
+    marginTop: 2,
+    color: 'rgba(235,244,255,0.62)',
+    fontSize: 12,
+    fontWeight: '700',
   },
   closeButton: {
     width: 34,
@@ -184,7 +261,12 @@ const styles = StyleSheet.create({
     minHeight: 74,
     textAlignVertical: 'top',
   },
+  actions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   sendButton: {
+    flex: 1,
     height: 42,
     borderRadius: 8,
     alignItems: 'center',
@@ -195,6 +277,56 @@ const styles = StyleSheet.create({
     color: '#08121f',
     fontSize: 15,
     fontWeight: '800',
+  },
+  voiceButton: {
+    width: 68,
+    height: 42,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(120, 195, 255, 0.28)',
+  },
+  recordingButton: {
+    backgroundColor: 'rgba(255, 107, 107, 0.88)',
+  },
+  voiceText: {
+    color: '#eef4ff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  toggleRow: {
+    height: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toggleDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(235,244,255,0.6)',
+  },
+  toggleDotOn: {
+    borderColor: '#66f0b1',
+    backgroundColor: '#66f0b1',
+  },
+  toggleText: {
+    color: '#eef4ff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  output: {
+    flex: 1,
+  },
+  outputContent: {
+    gap: 8,
+    paddingBottom: 8,
+  },
+  toolText: {
+    color: '#9be7ff',
+    fontSize: 12,
+    lineHeight: 17,
   },
   reply: {
     color: '#eef4ff',

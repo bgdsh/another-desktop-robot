@@ -22,6 +22,11 @@ export async function createRecording() {
   return recording;
 }
 
+export async function stopRecording(recording: Audio.Recording) {
+  await recording.stopAndUnloadAsync();
+  return recording.getURI();
+}
+
 export async function playAudioUri(uri: string) {
   await Audio.setAudioModeAsync({
     allowsRecordingIOS: false,

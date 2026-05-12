@@ -51,6 +51,8 @@ npx expo install --check
 - Keep files small and focused. Prefer adding a new focused file over growing one file too large.
 - In non-fullscreen mobile mode, keep the controls on the right side of the landscape screen.
 - In fullscreen mobile mode, the face background should fill the screen while facial features keep the same relative spacing as the normal mobile face and scale together.
-- The mobile MiniMax panel accepts an API key at runtime; do not hard-code real keys in tracked files.
+- The mobile MiniMax panel reads the MiniMax key from ignored `mobile/src/config/secrets.ts`; do not hard-code real keys in tracked files.
+- MiniMax keys must match their region host: global uses `api.minimax.io`, mainland uses `api.minimaxi.com`.
+- MiniMax TTS uses `/v1/t2a_v2`; ASR is not provided by the MiniMax docs currently, so mobile ASR is configured through an OpenAI-compatible transcription endpoint in local secrets.
 - Test normal and fullscreen states after layout changes.
 - Do not commit generated Expo state, installed dependencies, screenshots, or real MiniMax secrets.
