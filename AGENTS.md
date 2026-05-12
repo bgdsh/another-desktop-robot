@@ -15,6 +15,7 @@
 - `mobile/App.tsx` contains the mobile app shell.
 - `mobile/src/components/` contains robot face and controls.
 - `mobile/src/services/` contains MiniMax, audio, and hardware client integration code.
+- `mobile/src/services/aiDebug.ts` contains shared AI request error wrapping and logging helpers.
 - `mobile/src/config/secrets.example.ts` documents MiniMax defaults. Keep `mobile/src/config/secrets.ts` private if local experiments need it.
 
 ## Local Run
@@ -43,7 +44,16 @@ Before committing mobile changes, run:
 ```sh
 cd mobile
 npm run ts-check
+npm test -- --runInBand
 npx expo install --check
+```
+
+For real API validation with local keys, use:
+
+```sh
+cd mobile
+npm run test:integration
+npm run test:latency
 ```
 
 ## Editing Notes
@@ -53,8 +63,12 @@ npx expo install --check
 - In fullscreen mobile mode, the face background should fill the screen while facial features keep the same relative spacing as the normal mobile face and scale together.
 - The mobile MiniMax panel reads the MiniMax key from ignored `mobile/src/config/secrets.ts`; do not hard-code real keys in tracked files.
 - MiniMax keys must match their region host: global uses `api.minimax.io`, mainland uses `api.minimaxi.com`.
-- MiniMax TTS uses `/v1/t2a_v2`; ASR is not provided by the MiniMax docs currently, so mobile ASR is configured through an OpenAI-compatible transcription endpoint in local secrets.
-- Mobile camera capture uses `expo-camera`; photos are sent to MiniMax VLM through `/v1/coding_plan/vlm` as JPEG data URLs.
+- MiniMax TTS uses `/v1/t2a_v2`.
+- Mobile ASR defaults to Qwen-ASR through DashScope's OpenAI-compatible `/chat/completions` endpoint. The tracked placeholder is `replace-with-your-dashscope-api-key`; keep real DashScope keys only in ignored `mobile/src/config/secrets.ts`.
+- Qwen-ASR requests read the recorded local audio file with `expo-file-system`, encode it as a base64 audio data URL, and send it as `input_audio` to `qwen3-asr-flash`.
+- The legacy OpenAI-compatible `/audio/transcriptions` ASR path is still supported by setting `asrProvider` away from `qwen-asr`.
+- Mobile AI service failures should use `mobile/src/services/aiDebug.ts` so HTTP status, response previews, causes, and stack traces are visible in Metro logs and the MiniMax panel.
+- Mobile camera capture uses `expo-camera`; when the camera button is active, the panel should show a live preview, readiness/error status, and then send captured JPEG data URLs to MiniMax VLM through `/v1/coding_plan/vlm`.
 - Mobile recording and playback use `expo-audio`, not deprecated `expo-av`.
 - Test normal and fullscreen states after layout changes.
-- Do not commit generated Expo state, installed dependencies, screenshots, or real MiniMax secrets.
+- Do not commit generated Expo state, installed dependencies, screenshots, or real MiniMax/DashScope secrets.

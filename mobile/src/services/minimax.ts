@@ -1,4 +1,5 @@
 import { MINIMAX_CONFIG } from '../config/secrets';
+import { createAiRequestError, logAiError, toResponsePreview } from './aiDebug';
 import { webSearch } from './webSearch';
 
 export const MINIMAX_MODELS = [
@@ -162,14 +163,15 @@ export async function createMiniMaxReply(options: CreateMiniMaxAgentReplyOptions
 
 export async function createMiniMaxSpeech(text: string) {
   const token = getMiniMaxApiKey();
-  const response = await fetch(`${getApiBaseUrl()}/v1/t2a_v2`, {
+  const url = `${getApiBaseUrl()}/v1/t2a_v2`;
+  const response = await fetchAi(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: MINIMAX_CONFIG.ttsModel || 'speech-2.8-turbo',
+      model: MINIMAX_CONFIG.ttsModel || 'speech-2.8-hd',
       text,
       stream: false,
       language_boost: 'auto',
@@ -187,17 +189,24 @@ export async function createMiniMaxSpeech(text: string) {
         channel: 1,
       },
     }),
-  });
+  }, 'MiniMax TTS request failed');
 
-  const payload = await readJsonResponse(response, 'MiniMax TTS request failed');
+  const payload = await readJsonResponse(response, 'MiniMax TTS request failed', url);
   const statusCode = payload.base_resp?.status_code;
   if (statusCode !== 0) {
-    throw new Error(payload.base_resp?.status_msg || `MiniMax TTS failed with status ${statusCode}`);
+    throw createAiRequestError('MiniMax TTS request failed', payload.base_resp?.status_msg || `MiniMax TTS failed with status ${statusCode}`, {
+      url,
+      statusCode,
+      response: payload,
+    });
   }
 
   const audio = payload.data?.audio;
   if (typeof audio !== 'string' || !audio) {
-    throw new Error('MiniMax TTS response did not include audio.');
+    throw createAiRequestError('MiniMax TTS request failed', 'MiniMax TTS response did not include audio.', {
+      url,
+      response: payload,
+    });
   }
 
   return audio;
@@ -210,7 +219,8 @@ export async function createMiniMaxVisionAnalysis({
   imageBase64: string;
   prompt?: string;
 }) {
-  const response = await fetch(`${getApiBaseUrl()}/v1/coding_plan/vlm`, {
+  const url = `${getApiBaseUrl()}/v1/coding_plan/vlm`;
+  const response = await fetchAi(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${getMiniMaxApiKey()}`,
@@ -220,16 +230,23 @@ export async function createMiniMaxVisionAnalysis({
       prompt,
       image_url: `data:image/jpeg;base64,${imageBase64}`,
     }),
-  });
+  }, 'MiniMax VLM request failed');
 
-  const payload = await readJsonResponse(response, 'MiniMax VLM request failed');
+  const payload = await readJsonResponse(response, 'MiniMax VLM request failed', url);
   const statusCode = payload.base_resp?.status_code;
   if (statusCode !== 0) {
-    throw new Error(payload.base_resp?.status_msg || `MiniMax VLM failed with status ${statusCode}`);
+    throw createAiRequestError('MiniMax VLM request failed', payload.base_resp?.status_msg || `MiniMax VLM failed with status ${statusCode}`, {
+      url,
+      statusCode,
+      response: payload,
+    });
   }
 
   if (typeof payload.content !== 'string' || !payload.content.trim()) {
-    throw new Error('MiniMax VLM response did not include content.');
+    throw createAiRequestError('MiniMax VLM request failed', 'MiniMax VLM response did not include content.', {
+      url,
+      response: payload,
+    });
   }
 
   return payload.content.trim();
@@ -248,7 +265,8 @@ async function createMessage({
   maxTokens: number;
   tools?: unknown[];
 }) {
-  const response = await fetch(`${getAnthropicBaseUrl()}/v1/messages`, {
+  const url = `${getAnthropicBaseUrl()}/v1/messages`;
+  const response = await fetchAi(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${getMiniMaxApiKey()}`,
@@ -262,9 +280,9 @@ async function createMessage({
       ...(tools ? { tools } : {}),
       messages,
     }),
-  });
+  }, 'MiniMax text request failed');
 
-  return readJsonResponse(response, 'MiniMax text request failed');
+  return readJsonResponse(response, 'MiniMax text request failed', url);
 }
 
 async function runTool(toolUse: MiniMaxToolUseBlock) {
@@ -294,18 +312,43 @@ function isToolUseBlock(block: MiniMaxContentBlock): block is MiniMaxToolUseBloc
   return block.type === 'tool_use';
 }
 
-async function readJsonResponse(response: Response, label: string) {
+async function fetchAi(url: string, init: RequestInit, label: string) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    const wrapped = createAiRequestError(label, 'Network request failed before receiving a response.', {
+      url,
+      method: init.method || 'GET',
+    }, error);
+    logAiError(label, wrapped);
+    throw wrapped;
+  }
+}
+
+async function readJsonResponse(response: Response, label: string, url: string) {
   const text = await response.text();
   let payload: any;
   try {
     payload = JSON.parse(text);
   } catch {
-    throw new Error(`${label}: HTTP ${response.status} ${text.slice(0, 300)}`);
+    const error = createAiRequestError(label, `HTTP ${response.status} with non-JSON response`, {
+      url,
+      httpStatus: response.status,
+      responsePreview: toResponsePreview(text),
+    });
+    logAiError(label, error);
+    throw error;
   }
 
   if (!response.ok) {
     const message = payload.error?.message || payload.base_resp?.status_msg || JSON.stringify(payload);
-    throw new Error(`${label}: HTTP ${response.status} ${message}`);
+    const error = createAiRequestError(label, `HTTP ${response.status} ${message}`, {
+      url,
+      httpStatus: response.status,
+      response: payload,
+    });
+    logAiError(label, error);
+    throw error;
   }
 
   return payload;

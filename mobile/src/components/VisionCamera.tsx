@@ -1,6 +1,8 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { getErrorMessage, logAiError } from '../services/aiDebug';
 
 type VisionCameraProps = {
   disabled?: boolean;
@@ -10,25 +12,46 @@ type VisionCameraProps = {
 export function VisionCamera({ disabled, onCapture }: VisionCameraProps) {
   const cameraRef = useRef<CameraView | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
+  const [cameraReady, setCameraReady] = useState(false);
+  const [mountError, setMountError] = useState('');
+
+  useEffect(() => {
+    setCameraReady(false);
+    setMountError('');
+  }, []);
 
   async function takePhoto() {
-    if (disabled) return;
-    const picture = await cameraRef.current?.takePictureAsync({
-      base64: true,
-      quality: 0.55,
-      exif: false,
-      skipProcessing: true,
-    });
+    if (disabled || !cameraReady) return;
 
-    if (picture?.base64) {
-      onCapture(picture.base64);
+    try {
+      const picture = await cameraRef.current?.takePictureAsync({
+        base64: true,
+        quality: 0.55,
+        exif: false,
+        skipProcessing: true,
+      });
+
+      if (picture?.base64) {
+        onCapture(picture.base64);
+      }
+    } catch (error) {
+      logAiError('VisionCamera.takePhoto', error);
+      setMountError(getErrorMessage(error, '拍照失败'));
     }
   }
 
-  if (!permission?.granted) {
+  if (!permission) {
     return (
       <View style={styles.permissionBox}>
-        <Text style={styles.permissionText}>需要相机权限</Text>
+        <Text style={styles.permissionText}>正在检查相机权限...</Text>
+      </View>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.permissionBox}>
+        <Text style={styles.permissionText}>{permission.canAskAgain ? '需要相机权限' : '相机权限已被拒绝'}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="授予相机权限"
@@ -43,13 +66,34 @@ export function VisionCamera({ disabled, onCapture }: VisionCameraProps) {
 
   return (
     <View style={styles.cameraBox}>
-      <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+      <CameraView
+        ref={cameraRef}
+        active={!disabled}
+        style={styles.camera}
+        facing="back"
+        mode="picture"
+        onCameraReady={() => {
+          setCameraReady(true);
+          setMountError('');
+        }}
+        onMountError={event => {
+          const message = event.message || '相机预览启动失败';
+          logAiError('VisionCamera.onMountError', message);
+          setCameraReady(false);
+          setMountError(message);
+        }}
+      />
+      {cameraReady && !mountError ? null : (
+        <View pointerEvents="none" style={styles.cameraOverlay}>
+          <Text style={styles.cameraStatus}>{mountError || '相机启动中...'}</Text>
+        </View>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="拍照并理解"
         onPress={takePhoto}
-        disabled={disabled}
-        style={({ pressed }) => [styles.captureButton, (pressed || disabled) && styles.pressed]}
+        disabled={disabled || !cameraReady}
+        style={({ pressed }) => [styles.captureButton, (pressed || disabled || !cameraReady) && styles.pressed]}
       >
         <Text style={styles.captureText}>拍照理解</Text>
       </Pressable>
@@ -94,6 +138,20 @@ const styles = StyleSheet.create({
   },
   camera: {
     ...StyleSheet.absoluteFillObject,
+  },
+  cameraOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(2, 6, 10, 0.58)',
+  },
+  cameraStatus: {
+    color: '#eef4ff',
+    fontSize: 12,
+    fontWeight: '800',
+    lineHeight: 17,
+    textAlign: 'center',
   },
   captureButton: {
     position: 'absolute',

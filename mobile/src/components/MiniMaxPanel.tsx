@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { VisionCamera } from './VisionCamera';
+import { formatErrorDetails, getErrorMessage, logAiError } from '../services/aiDebug';
 import { createRecording, playAudioUri, RobotRecording, stopRecording } from '../services/audio';
 import { transcribeAudioUri } from '../services/asr';
 import {
@@ -29,6 +30,7 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
   const [reply, setReply] = useState('');
   const [status, setStatus] = useState('Ready');
   const [error, setError] = useState('');
+  const [errorDetails, setErrorDetails] = useState('');
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState<RobotRecording | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(true);
@@ -42,6 +44,7 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
     const nextMessages: MiniMaxMessage[] = [...messages, { role: 'user', content: trimmed }];
     setLoading(true);
     setError('');
+    setErrorDetails('');
     setReply('');
     setToolsSummary('');
     setStatus('Thinking');
@@ -63,7 +66,9 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
       setStatus('Ready');
     } catch (err) {
       setStatus('Error');
-      setError(err instanceof Error ? err.message : 'Agent request failed.');
+      logAiError('MiniMaxPanel.sendPrompt', err, { promptLength: trimmed.length, messageCount: nextMessages.length });
+      setError(getErrorMessage(err, 'Agent request failed.'));
+      setErrorDetails(formatErrorDetails(err));
     } finally {
       setLoading(false);
       onThinkingChange(false);
@@ -75,6 +80,7 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
 
     setLoading(true);
     setError('');
+    setErrorDetails('');
     setReply('');
     setToolsSummary('');
     setStatus('Seeing');
@@ -91,7 +97,9 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
       setStatus('Ready');
     } catch (err) {
       setStatus('Error');
-      setError(err instanceof Error ? err.message : 'Vision request failed.');
+      logAiError('MiniMaxPanel.analyzePhoto', err, { imageBase64Length: imageBase64.length });
+      setError(getErrorMessage(err, 'Vision request failed.'));
+      setErrorDetails(formatErrorDetails(err));
     } finally {
       setLoading(false);
       onThinkingChange(false);
@@ -110,14 +118,23 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
 
     if (!recording) {
       setError('');
+      setErrorDetails('');
       setStatus('Listening');
-      const nextRecording = await createRecording();
-      setRecording(nextRecording);
+      try {
+        const nextRecording = await createRecording();
+        setRecording(nextRecording);
+      } catch (err) {
+        setStatus('Error');
+        logAiError('MiniMaxPanel.startRecording', err);
+        setError(getErrorMessage(err, 'Voice input failed.'));
+        setErrorDetails(formatErrorDetails(err));
+      }
       return;
     }
 
     setLoading(true);
     setError('');
+    setErrorDetails('');
     setStatus('Transcribing');
 
     try {
@@ -131,7 +148,9 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
       await sendPrompt(transcript);
     } catch (err) {
       setStatus('Error');
-      setError(err instanceof Error ? err.message : 'Voice input failed.');
+      logAiError('MiniMaxPanel.toggleRecording', err, { hadRecording: Boolean(recording) });
+      setError(getErrorMessage(err, 'Voice input failed.'));
+      setErrorDetails(formatErrorDetails(err));
     } finally {
       setRecording(null);
       setLoading(false);
@@ -231,6 +250,14 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
         {toolsSummary ? <Text style={styles.toolText}>{toolsSummary}</Text> : null}
         {reply ? <Text style={styles.reply}>{reply}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {errorDetails ? (
+          <View style={styles.errorDetailsBox}>
+            <Text style={styles.errorDetailsTitle}>错误详情</Text>
+            <Text selectable style={styles.errorDetails}>
+              {errorDetails}
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -400,6 +427,25 @@ const styles = StyleSheet.create({
     color: '#ff9b9b',
     fontSize: 12,
     lineHeight: 17,
+  },
+  errorDetailsBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 155, 155, 0.28)',
+    backgroundColor: 'rgba(66, 12, 18, 0.42)',
+    padding: 8,
+    gap: 6,
+  },
+  errorDetailsTitle: {
+    color: '#ffd1d1',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  errorDetails: {
+    color: '#ffd1d1',
+    fontFamily: 'monospace',
+    fontSize: 10,
+    lineHeight: 14,
   },
   pressed: {
     opacity: 0.72,
