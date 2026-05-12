@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Robot Face</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/robot.css">
+<link rel="stylesheet" href="css/emotions.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/fullscreen.css">
+
+</head>
+<body>
+
+<div class="orient-hint">
+  <div class="rotate-icon">📱</div>
+  <div>请横屏使用</div>
+</div>
+
+<div class="scene" id="scene">
+  <div class="bg-glow"></div>
+  <div class="particles" id="particles"></div>
+
+  <div class="robot-head" id="robotHead">
+    <div class="antenna"></div>
+    <div class="ear left"></div>
+    <div class="ear right"></div>
+    <div class="visor"></div>
+
+    <div class="eyebrow left"></div>
+    <div class="eyebrow right"></div>
+
+    <div class="eyes">
+      <div class="eye left-eye"><div class="pupil"></div></div>
+      <div class="eye right-eye"><div class="pupil"></div></div>
+    </div>
+
+    <div class="tear left"></div>
+    <div class="tear right"></div>
+    <div class="cheek left"></div>
+    <div class="cheek right"></div>
+    <div class="sweat"></div>
+
+    <svg class="vein" viewBox="0 0 40 40">
+      <path d="M20 5 L20 18 L28 12 L20 18 L25 28 L20 18 L12 25 L20 18 L8 14 L20 18"
+            stroke="#C62828" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    </svg>
+
+    <div class="mouth-area">
+      <div class="mouth">
+        <div class="mouth-shape"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="fullscreen-btn" id="fsBtn" title="全屏">⛶</button>
+
+<div class="controls" id="controls">
+  <button class="btn" data-emotion="happy" ontouchstart="">
+    <span class="emoji">😊</span><span class="label">喜</span>
+  </button>
+  <button class="btn" data-emotion="angry" ontouchstart="">
+    <span class="emoji">😠</span><span class="label">怒</span>
+  </button>
+  <button class="btn" data-emotion="sad" ontouchstart="">
+    <span class="emoji">😢</span><span class="label">哀</span>
+  </button>
+  <button class="btn" data-emotion="joyful" ontouchstart="">
+    <span class="emoji">😆</span><span class="label">乐</span>
+  </button>
+  <div class="separator"></div>
+  <button class="btn" id="talkBtn" ontouchstart="">
+    <span class="emoji">🗣</span><span class="label">说话</span>
+  </button>
+</div>
+
+<script src="js/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Robot Face",
+    "slug": "robot-face",
+    "version": "0.1.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#080b12"
+    },
+    "android": {
+      "permissions": [
+        "RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Robot Face uses the microphone for voice input."
+      }
+    }
+  }
+}

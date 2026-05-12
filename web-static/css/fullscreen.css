@@ -1,0 +1,213 @@
+/* ===== Fullscreen — face fills entire screen ===== */
+.is-fullscreen .controls {
+  display: none !important;
+}
+.is-fullscreen .fullscreen-btn {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.is-fullscreen .fullscreen-btn.show {
+  opacity: 1;
+}
+.is-fullscreen .bg-glow {
+  display: none;
+}
+.is-fullscreen .particles {
+  display: none;
+}
+
+.is-fullscreen .robot-head {
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  transform: none !important;
+  animation: none !important;
+  box-shadow:
+    inset 0 -4vh 8vh rgba(0,0,0,0.14),
+    inset 0 4vh 8vh rgba(255,255,255,0.18);
+}
+.is-fullscreen .antenna,
+.is-fullscreen .ear,
+.is-fullscreen .visor {
+  display: none;
+}
+.is-fullscreen .eyes {
+  top: var(--fs-eye-top);
+  left: 50%;
+  gap: var(--fs-eye-gap);
+}
+.is-fullscreen .eye {
+  width: clamp(64px, 18vh, 150px);
+  height: clamp(64px, 18vh, 150px);
+}
+.is-fullscreen .pupil {
+  width: clamp(30px, 9vh, 76px);
+  height: clamp(30px, 9vh, 76px);
+}
+.is-fullscreen .pupil::after {
+  width: clamp(10px, 3vh, 24px);
+  height: clamp(10px, 3vh, 24px);
+}
+.is-fullscreen .eyebrow {
+  top: var(--fs-brow-top) !important;
+  width: clamp(64px, 17vh, 140px);
+  height: clamp(9px, 2.4vh, 20px);
+}
+.is-fullscreen .eyebrow.left {
+  left: var(--fs-brow-side) !important;
+}
+.is-fullscreen .eyebrow.right {
+  right: var(--fs-brow-side) !important;
+}
+.is-fullscreen .mouth-area {
+  bottom: var(--fs-mouth-bottom);
+}
+.is-fullscreen .mouth {
+  width: clamp(110px, 30vh, 250px);
+  height: clamp(72px, 18vh, 160px);
+}
+.is-fullscreen .cheek {
+  bottom: var(--fs-cheek-bottom);
+  width: clamp(42px, 12vh, 100px);
+  height: clamp(30px, 8vh, 72px);
+}
+.is-fullscreen .cheek.left { left: clamp(26px, 10vw, 130px); }
+.is-fullscreen .cheek.right { right: clamp(26px, 10vw, 130px); }
+.is-fullscreen .tear {
+  top: calc(var(--fs-eye-top) + clamp(42px, 12vh, 100px));
+  width: clamp(12px, 4vh, 32px);
+  height: clamp(18px, 6vh, 48px);
+}
+.is-fullscreen .tear.left { left: calc(var(--fs-brow-side) + clamp(48px, 12vh, 110px)); }
+.is-fullscreen .tear.right { right: calc(var(--fs-brow-side) + clamp(48px, 12vh, 110px)); }
+.is-fullscreen .sweat {
+  top: clamp(28px, 8vh, 88px);
+  right: clamp(34px, 10vw, 140px);
+  width: clamp(18px, 5vh, 44px);
+  height: clamp(24px, 6vh, 54px);
+}
+.is-fullscreen .vein {
+  top: clamp(24px, 7vh, 80px);
+  right: clamp(28px, 9vw, 120px);
+  width: clamp(42px, 12vh, 96px);
+  height: clamp(42px, 12vh, 96px);
+}
+.is-fullscreen.emotion-neutral .mouth-shape {
+  width: clamp(70px, 18vh, 160px);
+  height: clamp(8px, 2vh, 18px);
+}
+.is-fullscreen.emotion-happy .eye {
+  height: clamp(42px, 10vh, 90px);
+}
+.is-fullscreen.emotion-happy .mouth-shape {
+  width: clamp(96px, 24vh, 210px);
+  height: clamp(54px, 13vh, 120px);
+}
+.is-fullscreen.emotion-angry .eyebrow.left {
+  transform: rotate(25deg);
+}
+.is-fullscreen.emotion-angry .eyebrow.right {
+  transform: rotate(-25deg);
+}
+.is-fullscreen.emotion-angry .mouth-shape {
+  width: clamp(62px, 15vh, 132px);
+  height: clamp(28px, 7vh, 64px);
+  border-width: clamp(3px, 0.8vh, 7px);
+}
+.is-fullscreen.emotion-sad .eye {
+  height: clamp(58px, 16vh, 136px);
+}
+.is-fullscreen.emotion-sad .pupil {
+  width: clamp(38px, 11vh, 92px);
+  height: clamp(38px, 11vh, 92px);
+}
+.is-fullscreen.emotion-sad .mouth-shape {
+  width: clamp(68px, 17vh, 150px);
+  height: clamp(40px, 10vh, 90px);
+}
+.is-fullscreen.emotion-joyful .eye {
+  height: clamp(16px, 4vh, 36px);
+}
+.is-fullscreen.emotion-joyful .mouth-shape {
+  width: clamp(120px, 32vh, 270px);
+  height: clamp(70px, 17vh, 155px);
+}
+.is-fullscreen.is-talking .mouth-shape {
+  width: clamp(52px, 13vh, 112px) !important;
+  height: clamp(52px, 13vh, 112px) !important;
+  animation: talkAnimFs 0.3s ease-in-out infinite alternate;
+}
+@keyframes talkAnimFs {
+  0% {
+    width: clamp(42px, 10vh, 88px);
+    height: clamp(28px, 7vh, 64px);
+    border-radius: 40%;
+  }
+  100% {
+    width: clamp(52px, 13vh, 112px);
+    height: clamp(52px, 13vh, 112px);
+    border-radius: 50%;
+  }
+}
+
+.is-fullscreen.emotion-angry .robot-head {
+  animation: none;
+}
+
+.is-fullscreen.emotion-joyful .robot-head {
+  animation: none;
+}
+
+.is-fullscreen.emotion-sad .robot-head {
+  transform: none;
+}
+.is-fullscreen.emotion-happy .robot-head {
+  transform: none;
+}
+
+/* Stars / particles (non-fullscreen only) */
+.particles {
+  position: absolute;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.particle {
+  position: absolute;
+  width: 0.5vh; height: 0.5vh;
+  background: rgba(255,255,255,0.3);
+  border-radius: 50%;
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.5); }
+}
+
+/* Orientation hint */
+.orient-hint {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.9);
+  color: white; z-index: 999;
+  flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 2vh; font-size: 2.5vh;
+}
+.orient-hint .rotate-icon {
+  font-size: 8vh;
+  animation: rotateHint 1.5s ease-in-out infinite;
+}
+@keyframes rotateHint {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(90deg); }
+}
+@media (orientation: portrait) and (max-height: 100vw) {
+  .orient-hint { display: flex; }
+}
+@media (min-width: 600px) {
+  .orient-hint { display: none !important; }
+}
