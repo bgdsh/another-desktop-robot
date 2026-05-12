@@ -55,5 +55,6 @@ npx expo install --check
 - MiniMax keys must match their region host: global uses `api.minimax.io`, mainland uses `api.minimaxi.com`.
 - MiniMax TTS uses `/v1/t2a_v2`; ASR is not provided by the MiniMax docs currently, so mobile ASR is configured through an OpenAI-compatible transcription endpoint in local secrets.
 - Mobile camera capture uses `expo-camera`; photos are sent to MiniMax VLM through `/v1/coding_plan/vlm` as JPEG data URLs.
+- Mobile recording and playback use `expo-audio`, not deprecated `expo-av`.
 - Test normal and fullscreen states after layout changes.
 - Do not commit generated Expo state, installed dependencies, screenshots, or real MiniMax secrets.

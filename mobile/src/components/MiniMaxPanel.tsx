@@ -1,9 +1,8 @@
-import { Audio } from 'expo-av';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { VisionCamera } from './VisionCamera';
-import { createRecording, playAudioUri, stopRecording } from '../services/audio';
+import { createRecording, playAudioUri, RobotRecording, stopRecording } from '../services/audio';
 import { transcribeAudioUri } from '../services/asr';
 import {
   createMiniMaxAgentReply,
@@ -31,7 +30,7 @@ export function MiniMaxPanel({ onThinkingChange }: MiniMaxPanelProps) {
   const [status, setStatus] = useState('Ready');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const [recording, setRecording] = useState<RobotRecording | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(true);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [toolsSummary, setToolsSummary] = useState('');

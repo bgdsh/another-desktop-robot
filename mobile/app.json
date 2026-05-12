@@ -19,6 +19,9 @@
         "NSMicrophoneUsageDescription": "Robot Face uses the microphone for voice input.",
         "NSCameraUsageDescription": "Robot Face uses the camera to let MiniMax understand photos."
       }
-    }
+    },
+    "plugins": [
+      "expo-audio"
+    ]
   }
 }
